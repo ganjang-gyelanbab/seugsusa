@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>성수사 풍등</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+/* 신라 문화체 폰트 */
+@font-face {
+    font-family: 'Shilla';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2206-02@1.0/Shilla_CultureM-Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Shilla';
+    src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2206-02@1.0/Shilla_CultureB-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#000; overflow:hidden; width:100vw; height:100vh; font-family:'Noto Serif KR',serif; }
+
+#bg    { position:fixed; inset:0; z-index:0; }
+#stage { position:fixed; inset:0; z-index:10; pointer-events:none; }
+
+/* ── 부드러운 애니메이션 래퍼 ── */
+.lantern-rise {
+  position: absolute;
+  bottom: -400px;
+  animation: rise var(--dur) ease-in forwards;
+  will-change: transform, bottom, opacity;
+}
+
+.lantern-sway {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: sway var(--sway-dur) ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes rise {
+  0%   { bottom: -400px; opacity: 0; transform: scale(0.9); }
+  10%  { opacity: 1; transform: scale(1); }
+  90%  { opacity: 1; transform: scale(1); }
+  100% { bottom: 120%; opacity: 0; transform: scale(0.8); }
+}
+
+@keyframes sway {
+  0%   { transform: translateX(calc(var(--sway-x) * -1)) rotate(calc(var(--sway-deg) * -1)); }
+  100% { transform: translateX(var(--sway-x)) rotate(var(--sway-deg)); }
+}
+
+/* 태그 줄 */
+.tag-string {
+  width:1px;
+  background:linear-gradient(to bottom,rgba(140,90,10,0.85),rgba(140,90,10,0.15));
+  height:26px; 
+}
+
+/* 소원 태그 색상 및 세로 분위기 */
+.tag {
+  background: linear-gradient(to bottom, #d6ad66, #b08d4f);
+  opacity: 0.85;
+  border: 1px solid rgba(130, 90, 40, 0.4);
+  border-radius:4px;
+  padding:12px 6px; 
+  color:#4a2000;
+  font-family: 'Shilla', serif;
+  font-weight:700;
+  letter-spacing:2px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1);
+  position:relative;
+  
+  /* 세로 쓰기 */
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  line-height: 1.4;
+}
+.tag::before {
+  content:''; position:absolute; top:-5px; left:50%;
+  transform:translateX(-50%);
+  width:5px; height:5px; border-radius:50%;
+  background:rgba(140,90,10,0.85);
+}
+
+/* ── 관리자 버튼 및 패널 디자인 ── */
+#fs-btn, #admin-btn { position:fixed; bottom:20px; z-index:500; background:rgba(255,255,255,0.08); border:1px solid rgba(255,200,80,0.35); color:rgba(255,220,100,0.9); padding:10px 18px; border-radius:24px; cursor:pointer; font-size:13px; font-family:'Noto Serif KR',serif; backdrop-filter:blur(10px); transition:all .2s; letter-spacing:1px; }
+#fs-btn { right:170px; }
+#admin-btn { right:20px; }
+#fs-btn:hover, #admin-btn:hover { background:rgba(255,180,50,0.18); border-color:rgba(255,200,80,0.75); }
+
+#overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.62); z-index:600; backdrop-filter:blur(4px); }
+#panel { display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:700; background:linear-gradient(160deg,#1a0e35,#0f0a20); border:1px solid rgba(255,180,50,0.30); border-radius:20px; padding:32px 28px; width:min(500px,96vw); max-height:82vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,0.85); color:#fff; font-family:'Noto Serif KR',serif; }
+#panel::-webkit-scrollbar{width:5px}
+#panel::-webkit-scrollbar-thumb{background:rgba(255,180,50,0.3);border-radius:4px}
+#panel h2{text-align:center;font-size:20px;color:#ffd070;margin-bottom:6px;letter-spacing:2px; font-family:'Shilla',serif; font-weight:700;} 
+#panel .sub{text-align:center;font-size:12px;color:rgba(255,200,100,0.45);margin-bottom:22px}
+.row{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap}
+.row label{font-size:13px;color:rgba(255,200,100,0.7);white-space:nowrap}
+.row input[type=text]{flex:1;padding:9px 13px;border-radius:9px;border:1px solid rgba(255,180,50,0.28);background:rgba(255,255,255,0.07);color:#fff;font-size:14px;font-family:'Noto Serif KR',serif;outline:none}
+.row input[type=text]:focus{border-color:rgba(255,180,50,0.65)}
+.row input[type=text]::placeholder{color:rgba(255,255,255,0.28)}
+.row input[type=range]{flex:1;accent-color:#e8620a}
+.sval{font-size:12px;color:rgba(255,200,100,0.75);width:38px;text-align:right}
+.btn-add{padding:9px 17px;background:linear-gradient(135deg,#e8620a,#c94a00);border:none;border-radius:9px;color:#fff;cursor:pointer;font-size:14px;font-weight:700;font-family:'Noto Serif KR',serif;white-space:nowrap}
+.ncount{font-size:12px;color:rgba(255,200,100,0.55);margin-bottom:10px}
+#nlist{list-style:none;display:flex;flex-direction:column;gap:6px}
+#nlist li{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-radius:9px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.07)}
+.li-num{font-size:11px;color:rgba(255,200,80,0.45);width:20px;flex-shrink:0}
+.li-name{flex:1;font-size:14px;color:#fff;padding:0 8px}
+.li-acts{display:flex;gap:5px}
+.li-acts button{padding:4px 10px;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600}
+.btn-e{background:rgba(74,144,217,0.75);color:#fff}
+.btn-d{background:rgba(192,57,43,0.75);color:#fff}
+.pfooter{display:flex;gap:10px;margin-top:20px;justify-content:flex-end}
+.btn-cls{padding:10px 20px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);border-radius:10px;color:#ccc;cursor:pointer;font-size:14px;font-family:'Noto Serif KR',serif}
+.btn-sav{padding:10px 20px;background:linear-gradient(135deg,#e8620a,#c94a00);border:none;border-radius:10px;color:#fff;cursor:pointer;font-size:14px;font-weight:700;font-family:'Noto Serif KR',serif}
+hr.div{border:none;border-top:1px solid rgba(255,255,255,0.07);margin:16px 0}
+</style>
+</head>
+<body>
+<div style="font-family: 'Shilla'; font-weight: 500; position: absolute; opacity: 0; pointer-events: none;">.</div>
+<div style="font-family: 'Shilla'; font-weight: 700; position: absolute; opacity: 0; pointer-events: none;">.</div>
+
+<canvas id="bg"></canvas>
+<div id="stage"></div>
+<div id="overlay" onclick="closePanel()"></div>
+<button id="fs-btn" onclick="toggleFS()">⛶ 전체화면</button>
+<button id="admin-btn" onclick="openPanel()">⚙ 이름 관리</button>
+
+<div id="panel">
+  <h2>🏮 풍등 이름 관리</h2>
+  <p class="sub">이름을 입력하면 각자의 풍등이 하늘로 올라갑니다</p>
+  <div class="row">
+    <label>기본 소원 태그</label>
+    <input type="text" id="tag-input" value="소원성취 🙏">
+  </div>
+  <div class="row">
+    <label>올라가는 속도</label>
+    <input type="range" id="spd" min="20" max="60" value="35"
+      oninput="document.getElementById('sval').textContent=this.value+'초'">
+    <span class="sval" id="sval">35초</span>
+  </div>
+  <hr class="div">
+  <div class="row">
+    <input type="text" id="name-input" placeholder="이름 (예: 홍길동)" style="flex:1.2"
+      onkeydown="if(event.key==='Enter')addName()">
+    <input type="text" id="tag-new" placeholder="소원 태그 (기본값 사용시 비워두기)" style="flex:2">
+    <button class="btn-add" onclick="addName()">추가</button>
+  </div>
+  <div class="ncount" id="ncount">총 0명</div>
+  <ul id="nlist"></ul>
+  <div class="pfooter">
+    <button class="btn-cls" onclick="closePanel()">닫기</button>
+    <button class="btn-sav" onclick="saveAndClose()">✓ 적용</button>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+  import { getFirestore, collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAhnPMSP7u4LRFlRyhbAVfeZl1BIltljx8",
+    authDomain: "ummmgood-682d9.firebaseapp.com",
+    projectId: "ummmgood-682d9",
+    storageBucket: "ummmgood-682d9.firebasestorage.app",
+    messagingSenderId: "297587707851",
+    appId: "1:297587707851:web:599af352c41ad7f6da704e"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const lanternsCol = collection(db, "lanterns");
+
+  let people = []; 
+  let defaultTag = "소원성취 🙏";
+  let riseBase = 35;
+
+  onSnapshot(lanternsCol, (snapshot) => {
+    people = snapshot.docs.map(doc => ({
+      id: doc.id, 
+      ...doc.data()
+    }));
+    window.renderList();
+    buildQueue(); 
+  });
+
+  const bg = document.getElementById('bg');
+  const bx = bg.getContext('2d');
+  let W, H;
+  const stars = [];
+  function makeStars() {
+    stars.length = 0;
+    for (let i=0; i<380; i++) {
+      const sz = Math.random();
+      stars.push({
+        x: Math.random(), y: Math.random()*0.82,
+        r: sz<0.07 ? 1.6+Math.random()*1.4 : sz<0.2 ? 0.8+Math.random()*0.9 : 0.3+Math.random()*0.6,
+        a: 0.4+Math.random()*0.6,
+        da:(0.004+Math.random()*0.006)*(Math.random()<0.5?1:-1),
+        col: sz<0.06?'#ffeedd':sz<0.15?'#fff8f0':'#ffffff'
+      });
+    }
+  }
+
+  const shoots = [];
+  function maybeShoot() {
+    if (Math.random()<0.003 && shoots.length<2) {
+      shoots.push({
+        x:Math.random()*W*0.55, y:Math.random()*H*0.25,
+        len:100+Math.random()*130, spd:9+Math.random()*9,
+        angle:Math.PI/5+(Math.random()*0.3-0.15),
+        alpha:1, fade:0.02+Math.random()*0.02, lw:1+Math.random()
+      });
+    }
+  }
+
+  let cloudOff;
+  function buildClouds() {
+    cloudOff = document.createElement('canvas');
+    cloudOff.width=W; cloudOff.height=H;
+    const cc = cloudOff.getContext('2d');
+    const fog = cc.createLinearGradient(0,H*0.60,0,H);
+    fog.addColorStop(0,'rgba(40,20,55,0)');
+    fog.addColorStop(0.5,'rgba(30,14,42,0.30)');
+    fog.addColorStop(1,'rgba(15,6,22,0.65)');
+    cc.fillStyle=fog; cc.fillRect(0,0,W,H);
+    [
+      {cx:0.08,cy:0.68,rx:0.42,ry:0.14,a:0.35},
+      {cx:0.50,cy:0.62,rx:0.46,ry:0.16,a:0.28},
+      {cx:0.92,cy:0.67,rx:0.40,ry:0.14,a:0.32},
+      {cx:0.28,cy:0.76,rx:0.34,ry:0.12,a:0.26},
+      {cx:0.70,cy:0.74,rx:0.38,ry:0.13,a:0.30},
+      {cx:0.50,cy:0.86,rx:0.62,ry:0.20,a:0.38},
+    ].forEach(cl=>{
+      const g=cc.createRadialGradient(cl.cx*W,cl.cy*H,0,cl.cx*W,cl.cy*H,Math.max(cl.rx*W,cl.ry*H));
+      g.addColorStop(0,`rgba(120,90,160,${cl.a})`);
+      g.addColorStop(0.4,`rgba(70,48,110,${cl.a*0.5})`);
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      const sy=(cl.ry*H)/(cl.rx*W);
+      cc.save(); cc.translate(cl.cx*W,cl.cy*H); cc.scale(1,sy);
+      cc.beginPath(); cc.arc(0,0,cl.rx*W,0,Math.PI*2);
+      cc.fillStyle=g; cc.fill(); cc.restore();
+    });
+  }
+
+  function drawBg() {
+    const sky=bx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'#01010a'); sky.addColorStop(0.15,'#03040f');
+    sky.addColorStop(0.35,'#06091a'); sky.addColorStop(0.58,'#0c0d22');
+    sky.addColorStop(0.78,'#150e28'); sky.addColorStop(1,'#110818');
+    bx.fillStyle=sky; bx.fillRect(0,0,W,H);
+    const warmAir=bx.createLinearGradient(0,H*0.50,0,H*0.92);
+    warmAir.addColorStop(0,'rgba(255,140,30,0)');
+    warmAir.addColorStop(1,'rgba(255,100,20,0.055)');
+    bx.fillStyle=warmAir; bx.fillRect(0,0,W,H);
+    const mx=W*0.78, my=H*0.13, mr=Math.min(W,H)*0.072;
+    const mg1=bx.createRadialGradient(mx,my,0,mx,my,mr*5.5);
+    mg1.addColorStop(0,'rgba(255,240,150,0.14)');
+    mg1.addColorStop(0.3,'rgba(255,210,90,0.05)');
+    mg1.addColorStop(1,'rgba(0,0,0,0)');
+    bx.fillStyle=mg1; bx.fillRect(0,0,W,H);
+    const mg2=bx.createRadialGradient(mx,my,mr*0.8,mx,my,mr*2.2);
+    mg2.addColorStop(0,'rgba(255,245,180,0.20)');
+    mg2.addColorStop(1,'rgba(0,0,0,0)');
+    bx.beginPath(); bx.arc(mx,my,mr*2.2,0,Math.PI*2);
+    bx.fillStyle=mg2; bx.fill();
+    bx.save();
+    bx.shadowColor='rgba(255,220,80,0.65)'; bx.shadowBlur=mr*1.2;
+    const md=bx.createRadialGradient(mx-mr*0.28,my-mr*0.28,0,mx,my,mr);
+    md.addColorStop(0,'#fffef0'); md.addColorStop(0.3,'#fffce0');
+    md.addColorStop(0.6,'#ffe880'); md.addColorStop(0.85,'#f0c830');
+    md.addColorStop(1,'#c09010');
+    bx.beginPath(); bx.arc(mx,my,mr,0,Math.PI*2);
+    bx.fillStyle=md; bx.fill(); bx.restore();
+    if (cloudOff) bx.drawImage(cloudOff,0,0);
+    stars.forEach(s=>{
+      s.a+=s.da;
+      if(s.a>1||s.a<0.15) s.da*=-1;
+      bx.beginPath(); bx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);
+      bx.fillStyle=s.col; bx.globalAlpha=Math.min(1,s.a); bx.fill();
+    });
+    bx.globalAlpha=1;
+    maybeShoot();
+    for(let i=shoots.length-1;i>=0;i--){
+      const ss=shoots[i];
+      const ex=ss.x+Math.cos(ss.angle)*ss.len, ey=ss.y+Math.sin(ss.angle)*ss.len;
+      const sg=bx.createLinearGradient(ss.x,ss.y,ex,ey);
+      sg.addColorStop(0,'rgba(255,255,255,0)');
+      sg.addColorStop(0.7,`rgba(255,255,220,${ss.alpha*0.45})`);
+      sg.addColorStop(1,`rgba(255,255,200,${ss.alpha})`);
+      bx.beginPath(); bx.moveTo(ss.x,ss.y); bx.lineTo(ex,ey);
+      bx.strokeStyle=sg; bx.lineWidth=ss.lw; bx.stroke();
+      ss.x+=Math.cos(ss.angle)*ss.spd; ss.y+=Math.sin(ss.angle)*ss.spd;
+      ss.alpha-=ss.fade;
+      if(ss.alpha<=0) shoots.splice(i,1);
+    }
+  }
+
+  function resize() { W=bg.width=window.innerWidth; H=bg.height=window.innerHeight; buildClouds(); }
+  window.addEventListener('resize', resize);
+  function bgLoop() { bx.clearRect(0,0,W,H); drawBg(); requestAnimationFrame(bgLoop); }
+
+  function makeLantern(w, h, name) {
+    const totalH = Math.round(h * 1.60);
+    
+    // 💡 빛 번짐 잘림(네모 박스) 방지를 위한 캔버스 대폭 확장!
+    const padX = w * 1.0; 
+    const padYTop = h * 0.8;
+    const padYBot = h * 0.4;
+
+    const cv = document.createElement('canvas');
+    cv.width = w + padX * 2;
+    cv.height = totalH + padYTop + padYBot;
+    const c = cv.getContext('2d');
+    
+    // 캔버스 크기를 늘렸지만 원래 그리는 방식(좌표계)은 그대로 냅두기 위해 영점 이동
+    c.translate(padX, padYTop);
+    
+    const cx = w / 2;
+    const trx=w*0.45, try_=h*0.05, brx=w*0.22, bry=h*0.028, mrx=w*0.38, my=h*0.50, ty=h*0.08, by=h*0.88;
+    
+    function shape(ctx2) {
+      ctx2.beginPath(); ctx2.moveTo(cx-trx, ty);
+      ctx2.bezierCurveTo(cx-trx,ty+h*0.09, cx-mrx,my, cx-brx,by);
+      ctx2.ellipse(cx,by,brx,bry,0,Math.PI,0,true);
+      ctx2.bezierCurveTo(cx+mrx,my, cx+trx,ty+h*0.09, cx+trx,ty);
+      ctx2.ellipse(cx,ty,trx,try_,0,0,Math.PI,true); ctx2.closePath();
+    }
+    
+    // 외곽으로 은은하게 퍼지는 불빛 (더 넓게 퍼지도록 수정)
+    c.save(); 
+    c.globalCompositeOperation = 'screen';
+    const outerGlow = c.createRadialGradient(cx, h * 0.6, 0, cx, h * 0.6, w * 1.4);
+    outerGlow.addColorStop(0, 'rgba(255, 160, 50, 0.45)'); 
+    outerGlow.addColorStop(0.4, 'rgba(255, 80, 0, 0.15)'); 
+    outerGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    c.fillStyle = outerGlow; 
+    // 확장된 캔버스 여백까지 전부 불빛 채우기 (네모 잘림 원천봉쇄)
+    c.fillRect(-padX, -padYTop, cv.width, cv.height); 
+    c.restore();
+
+    c.save(); shape(c); c.clip();
+    const bodyGrd = c.createRadialGradient(cx, h * 0.85, 0, cx, h * 0.5, h * 0.9);
+    bodyGrd.addColorStop(0, '#fff7d5'); bodyGrd.addColorStop(0.2, '#ffea8c'); bodyGrd.addColorStop(0.5, '#ff9d22'); bodyGrd.addColorStop(0.8, '#d34d00'); bodyGrd.addColorStop(1, '#4a1a00');
+    c.fillStyle = bodyGrd; c.fillRect(-padX, -padYTop, cv.width, cv.height);
+    c.restore();
+
+    c.save();
+    const fs=Math.max(12, Math.round(w*0.20));
+    c.font=`bold ${fs}px 'Shilla', serif`;
+    c.textAlign='center';
+    c.fillStyle = 'rgba(40, 15, 0, 0.85)';
+    c.fillText(name, cx, h*0.48);
+    c.restore();
+
+    // CSS 레이아웃 위치 보정을 위한 데이터 저장
+    cv.dataset.padYTop = padYTop;
+    cv.dataset.padYBot = padYBot;
+
+    return cv;
+  }
+
+  const stage = document.getElementById('stage');
+  let queue=[], active=0;
+  const MAX=6;
+
+  function buildQueue(){
+    if(people.length === 0) return;
+    queue=[...people];
+    for(let i=queue.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [queue[i],queue[j]]=[queue[j],queue[i]];
+    }
+  }
+
+  function tryLaunch(){
+    if(people.length === 0) {
+      setTimeout(tryLaunch, 2000);
+      return;
+    }
+
+    const currentMax = Math.min(MAX, people.length);
+    if(active >= currentMax){
+      setTimeout(tryLaunch, 800);
+      return;
+    }
+    
+    if(queue.length === 0){
+      buildQueue();
+    }
+    
+    doLaunch(queue.shift());
+    schedNext();
+  }
+
+  function schedNext(){
+    setTimeout(tryLaunch, 2000 + Math.random() * 2500);
+  }
+
+  function doLaunch(person){
+    const name=person.name, personTag=person.tag||defaultTag;
+    active++;
+    const scale=0.9+Math.random()*0.85;
+    const lw=Math.round(108*scale), lh=Math.round(128*scale);
+    
+    const tfs=Math.max(14,Math.round(14*scale)); 
+    const dur=(riseBase-5+Math.random()*8).toFixed(1);
+    const left=4+Math.random()*84;
+    const swayX = (15 + Math.random() * 25).toFixed(1);
+    const swayDeg = (2 + Math.random() * 4).toFixed(1);
+    const swayDur = (2.5 + Math.random() * 2).toFixed(1);
+
+    const riseWrap = document.createElement('div');
+    riseWrap.className = 'lantern-rise'; riseWrap.style.left = left + '%'; riseWrap.style.setProperty('--dur', dur + 's');
+    const swayWrap = document.createElement('div');
+    swayWrap.className = 'lantern-sway'; swayWrap.style.setProperty('--sway-dur', swayDur + 's'); swayWrap.style.setProperty('--sway-x', swayX + 'px'); swayWrap.style.setProperty('--sway-deg', swayDeg + 'deg');
+
+    const cv = makeLantern(lw, lh, name);
+    // 💡 캔버스 사이즈가 늘어난 만큼 마진(margin)을 깎아서 태그와 줄의 위치를 딱 맞춰줌
+    cv.style.cssText = `width:${cv.width}px;height:${cv.height}px;display:block; margin-top:-${cv.dataset.padYTop}px; margin-bottom:-${cv.dataset.padYBot}px;`;
+    
+    const str = document.createElement('div'); str.className='tag-string';
+    const tag = document.createElement('div'); tag.className='tag';
+    tag.style.fontSize=tfs+'px'; tag.textContent=personTag;
+
+    swayWrap.appendChild(cv); swayWrap.appendChild(str); swayWrap.appendChild(tag);
+    riseWrap.appendChild(swayWrap); stage.appendChild(riseWrap);
+
+    setTimeout(()=>{
+        riseWrap.remove(); 
+        active=Math.max(0,active-1);
+    }, parseFloat(dur)*1000+800);
+  }
+
+  window.renderList = function(){
+    const ul=document.getElementById('nlist'); ul.innerHTML='';
+    document.getElementById('ncount').textContent=`총 ${people.length}명`;
+    people.forEach((p,i)=>{
+      const li=document.createElement('li');
+      li.style.cssText='flex-direction:column;align-items:flex-start;gap:4px;';
+      li.innerHTML=`
+        <div style="display:flex;width:100%;align-items:center;">
+          <span class="li-num">${i+1}</span>
+          <span class="li-name" style="font-weight:700;">🏮 ${p.name}</span>
+          <div class="li-acts" style="margin-left:auto;">
+            <button class="btn-e" onclick="editPerson(${i})">수정</button>
+            <button class="btn-d" onclick="delPerson(${i})">삭제</button>
+          </div>
+        </div>
+        <div style="padding-left:28px;font-size:12px;color:rgba(255,210,100,0.7);">
+          🏷 ${p.tag||defaultTag}
+        </div>`;
+      ul.appendChild(li);
+    });
+  }
+
+  window.addName = async function(){
+    const inp=document.getElementById('name-input');
+    const tagInp=document.getElementById('tag-new');
+    const v=inp.value.trim(); if(!v)return;
+    const t=tagInp.value.trim()||defaultTag;
+
+    await addDoc(lanternsCol, { name: v, tag: t, createdAt: Date.now() });
+    inp.value=''; tagInp.value=''; inp.focus();
+  }
+
+  window.editPerson = async function(i){
+    const p = people[i];
+    const n=prompt('이름 수정:', p.name);
+    if(n === null) return; 
+    const t=prompt('소원 태그 수정 (비우면 기본값):', p.tag||'');
+    
+    const newName = n.trim() ? n.trim() : p.name;
+    const newTag = t && t.trim() ? t.trim() : defaultTag;
+
+    await updateDoc(doc(db, "lanterns", p.id), { name: newName, tag: newTag });
+  }
+
+  window.delPerson = async function(i){
+    const p = people[i];
+    if(confirm(`"${p.name}"을(를) 삭제할까요?`)){
+      await deleteDoc(doc(db, "lanterns", p.id));
+    }
+  }
+
+  window.openPanel = function(){
+    document.getElementById('tag-input').value=defaultTag;
+    document.getElementById('spd').value=riseBase;
+    document.getElementById('sval').textContent=riseBase+'초';
+    window.renderList();
+    document.getElementById('panel').style.display='block';
+    document.getElementById('overlay').style.display='block';
+  }
+  window.closePanel = function(){
+    document.getElementById('panel').style.display='none';
+    document.getElementById('overlay').style.display='none';
+  }
+  window.saveAndClose = function(){
+    defaultTag=document.getElementById('tag-input').value.trim()||'소원성취 🙏';
+    riseBase=parseInt(document.getElementById('spd').value);
+    buildQueue(); closePanel();
+  }
+  window.toggleFS = function() {
+    const btn = document.getElementById('fs-btn');
+    if (!document.fullscreenElement) { document.documentElement.requestFullscreen(); btn.textContent = '✕ 전체화면 나가기'; } 
+    else { document.exitFullscreen(); btn.textContent = '⛶ 전체화면'; }
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    const btn = document.getElementById('fs-btn');
+    if (!document.fullscreenElement) btn.textContent = '⛶ 전체화면';
+  });
+
+  Promise.all([
+
+    document.fonts.load('500 10px "Shilla"'),
+    document.fonts.load('700 10px "Shilla"')
+  ]).then(() => {
+    makeStars(); resize(); bgLoop();
+    tryLaunch();
+    setTimeout(tryLaunch,2200);
+    setTimeout(tryLaunch,4600);
+    setTimeout(tryLaunch,7200);
+  });
+
+</script>
+</body>
+</html>
